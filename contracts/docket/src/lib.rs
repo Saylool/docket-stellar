@@ -4,6 +4,14 @@ use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env,
 };
 
+const TTL_TARGET: u32 = 518_400;
+const TTL_THRESHOLD: u32 = 259_200;
+
+fn ttl_bounds(env: &Env) -> (u32, u32) {
+    let target = TTL_TARGET.min(env.storage().max_ttl());
+    (TTL_THRESHOLD.min(target), target)
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Invoice {
@@ -62,6 +70,8 @@ impl Docket {
         owner.require_auth();
         storage.set(&Key::Owner, &owner);
         storage.set(&Key::Asset, &asset);
+        let (threshold, target) = ttl_bounds(&env);
+        storage.extend_ttl(threshold, target);
         Ok(())
     }
 
@@ -87,6 +97,9 @@ impl Docket {
                 created_ms,
             },
         );
+        let (threshold, target) = ttl_bounds(&env);
+        storage.extend_ttl(&key, threshold, target);
+        env.storage().instance().extend_ttl(threshold, target);
         InvoiceCreated {
             id,
             amount,
@@ -121,6 +134,8 @@ impl Docket {
             &to,
             &amount,
         );
+        let (threshold, target) = ttl_bounds(&env);
+        env.storage().instance().extend_ttl(threshold, target);
         Sweep { to, amount }.publish(&env);
         Ok(())
     }

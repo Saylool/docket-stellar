@@ -1,9 +1,48 @@
 use super::*;
 use soroban_sdk::{
+    testutils::storage::{Instance as _, Persistent as _},
     testutils::{Address as _, EnvTestConfig, Events as _, Ledger as _, MuxedAddress as _},
     xdr::{ContractEventBody, ScSymbol, ScVal},
     MuxedAddress, TryFromVal,
 };
+
+#[test]
+fn extends_instance_and_invoice_ttl_on_writes() {
+    let env = Env::new_with_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    env.ledger().set_sequence_number(1);
+    env.ledger().set_min_persistent_entry_ttl(16);
+    env.ledger().set_max_entry_ttl(TTL_TARGET + 1);
+    let owner = Address::generate(&env);
+    let asset = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
+    env.mock_all_auths();
+    let contract = env.register(Docket, (&owner, &asset));
+    let client = DocketClient::new(&env, &contract);
+    let instance_ttl = || env.as_contract(&contract, || env.storage().instance().get_ttl());
+    assert_eq!(instance_ttl(), TTL_TARGET);
+
+    env.ledger()
+        .set_sequence_number(TTL_TARGET - TTL_THRESHOLD + 2);
+    assert!(instance_ttl() < TTL_THRESHOLD);
+    client.create_invoice(&1, &100, &1_000);
+    assert_eq!(instance_ttl(), TTL_TARGET);
+    env.as_contract(&contract, || {
+        assert_eq!(
+            env.storage().persistent().get_ttl(&Key::Invoice(1)),
+            TTL_TARGET
+        );
+    });
+
+    env.ledger()
+        .set_sequence_number(2 * (TTL_TARGET - TTL_THRESHOLD + 1) + 1);
+    assert!(instance_ttl() < TTL_THRESHOLD);
+    token::StellarAssetClient::new(&env, &asset).mint(&contract, &100);
+    client.sweep(&owner, &25);
+    assert_eq!(instance_ttl(), TTL_TARGET);
+}
 
 fn setup() -> (Env, Address, Address, Address) {
     let env = Env::new_with_config(EnvTestConfig {

@@ -63,6 +63,8 @@ flowchart LR
 - The indexer writes transfer rows, invoice records, and its cursor in one atomic JSON update. It resumes partial ledger pages and advances empty pages using the RPC scan cursor. The retention boundary comes from RPC health. A history gap persists in the store and requires an archival backfill to recover the missing data.
 - The reconciler counts each event ID once. A distinct transfer adds its amount even when payer and invoice match a previous payment. Excess amounts remain visible in the full matched credit and exception queue. An invoice with an outstanding amount becomes overdue after its due timestamp.
 
+Contract writes refresh the relevant ledger-entry TTLs. Ongoing automated TTL renewal and archival backfill are outside this MVP, and the web app is a read-only operator and replay view.
+
 ## Verification and provenance
 
 Rust tests use local Soroban testutils and a real SAC implementation in the test host. TypeScript tests cover full-range W-addresses, unsigned XDR, reconciliation, atomic restart behavior, and RPC retention gaps. The event fixtures reproduce the Protocol 30 wire format. The browser's built-in sample uses synthetic addresses and events with no explorer proof. A successful run of the testnet demo records real RPC-derived events with real transaction hashes.
