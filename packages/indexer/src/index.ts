@@ -13,18 +13,24 @@ export type { Store } from "./store";
 
 const PAGE_LIMIT = 100;
 const MAX_REPLICA_LAG = 5;
+const RPC_SCAN_LIMIT = 10_000;
 
 type PollResult = { store: Store; caughtUp: boolean; waitingForLedger?: true };
 
-function cursorPosition(cursor: string): { ledger: number; endOfLedger: boolean } {
-  // Stellar RPC uses an event ID (TOID + event index) for a partial page.
-  // A completed scan window uses a synthetic max cursor for its last ledger,
-  // even when the next scan window starts well before latestLedger.
-  const match = /^(\d{19})-(\d{10})$/.exec(cursor);
-  if (!match?.[1]) throw new Error("Unexpected Stellar RPC cursor.");
-  const toid = BigInt(match[1]);
-  const endOfLedger = (toid & 0xffffffffn) === 0xffffffffn && match[2] === "4294967295";
-  return { ledger: Number(toid >> 32n), endOfLedger };
+function completedWindow(page: rpc.Api.GetEventsResponse, startLedger: number): number | undefined {
+  const lastEvent = page.events.at(-1);
+  // RPC returns the last event's ID when an event/byte limit cuts the scan short.
+  if (lastEvent && (page.cursor === lastEvent.id || page.events.length >= PAGE_LIMIT)) return undefined;
+
+  // Older RPC cursor formats include the scan window's final ledger in a TOID.
+  // The exact sentinel event index does not affect how far the scan reached.
+  const toid = /^(\d{19})-\d+$/.exec(page.cursor)?.[1];
+  if (toid) return Number(BigInt(toid) >> 32n);
+
+  // An empty page has no event/byte limit to resume from. Respect the RPC's
+  // maximum scan window because the server tip may be far beyond this page.
+  if (!lastEvent) return Math.min(page.latestLedger, startLedger + RPC_SCAN_LIMIT - 1);
+  return undefined;
 }
 
 export class Indexer {
@@ -77,9 +83,10 @@ export class Indexer {
     const page = await this.server.getEvents(store.cursor
       ? { filters, cursor: store.cursor, limit: PAGE_LIMIT }
       : { filters, startLedger: store.nextLedger, limit: PAGE_LIMIT });
-    const { ledger, endOfLedger } = cursorPosition(page.cursor);
+    const end = completedWindow(page, store.nextLedger);
+    const ledger = end ?? page.events.at(-1)?.ledger ?? store.nextLedger;
     if (page.oldestLedger > store.nextLedger || ledger < store.nextLedger ||
-        ledger > page.latestLedger || page.cursor === store.cursor) {
+        ledger > page.latestLedger || (end === undefined && (!page.cursor || page.cursor === store.cursor))) {
       throw new Error("RPC scan did not cover the expected range. Retry from the saved checkpoint.");
     }
 
@@ -92,9 +99,9 @@ export class Indexer {
     }
     store.invoices = [...invoices.values()];
     store.transfers = [...transfers.values()];
-    store.cursor = endOfLedger ? null : page.cursor;
-    store.nextLedger = endOfLedger ? ledger + 1 : ledger;
-    const caughtUp = endOfLedger && ledger === page.latestLedger;
+    store.cursor = end === undefined ? page.cursor : null;
+    store.nextLedger = end === undefined ? ledger : end + 1;
+    const caughtUp = end === page.latestLedger;
     if (caughtUp) store.asOfMs = (BigInt(page.latestLedgerCloseTime) * 1_000n).toString();
     // Commit event rows and the cursor together. A crash leaves either page
     // intact. Dedupe by event ID on any repeat page after a restart.

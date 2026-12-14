@@ -136,6 +136,25 @@ describe("persistent indexer", () => {
     expect(server.getEvents.mock.lastCall?.[0]).toMatchObject({ startLedger: 101 });
   });
 
+  it.each([endCursor(110).replace(/5$/, "4"), "opaque-tip-cursor"])(
+    "finishes an empty page at the tip with a different cursor format (%s)", async (cursor) => {
+      const storeFile = await file();
+      const server = mockRpc();
+      server.getEvents.mockResolvedValueOnce(server.page([], cursor));
+      expect(await new Indexer(server, storeFile, merchant, 110).poll()).toMatchObject({
+        caughtUp: true, store: { nextLedger: 111, cursor: null, asOfMs: "1797264900000" },
+      });
+    },
+  );
+
+  it("bounds an opaque empty page to the RPC scan window", async () => {
+    const server = mockRpc(90, 20_000);
+    server.getEvents.mockResolvedValueOnce(server.page([], "opaque-scan-window"));
+    expect(await new Indexer(server, await file(), merchant, 95).poll()).toMatchObject({
+      caughtUp: false, store: { nextLedger: 10_095, cursor: null },
+    });
+  });
+
   it("flags a durable retention gap from a stale persisted cursor", async () => {
     const storeFile = await file();
     const before = mockRpc();

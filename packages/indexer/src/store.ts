@@ -43,11 +43,15 @@ export async function writeJsonAtomic(file: string, value: unknown): Promise<voi
       await handle.close();
     }
     await rename(temporary, file);
-    const parent = await open(directory, "r");
+    let parent;
     try {
+      parent = await open(directory, "r");
       await parent.sync();
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "EISDIR" && code !== "EPERM" && code !== "EINVAL") throw error;
     } finally {
-      await parent.close();
+      await parent?.close();
     }
   } catch (error) {
     await unlink(temporary).catch(() => {});
