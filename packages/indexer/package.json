@@ -2,5 +2,15 @@
   "name": "@docket/indexer",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@docket/reconcile": "0.1.0",
+    "@docket/sdk": "0.1.0",
+    "@stellar/stellar-sdk": "17.4.0",
+    "proper-lockfile": "4.1.2"
+  },
+  "devDependencies": {
+    "@types/proper-lockfile": "4.1.4"
+  }
 }
