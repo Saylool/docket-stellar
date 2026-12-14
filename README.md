@@ -1,0 +1,83 @@
+# Docket
+
+Docket reconciles Stellar testnet USDC payments for merchants and payment-operations teams. A merchant uses one receiving contract and gives each invoice its own W-address. The operator sees which invoices are paid exactly, partially paid, overpaid, or overdue, and which deposits need investigation.
+
+A W-address combines the base C-address with an unsigned 64-bit invoice ID. A compatible sender puts that W-address directly in the Stellar Asset Contract (SAC) transfer destination. The ID appears in the committed SAC event, so reconciliation works without asking payers to copy a transaction memo. A passive transfer credits the base contract balance without invoking Docket. The SAC event is the payment source of truth. [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)
+
+**Testnet only, unaudited, not affiliated with or endorsed by SDF.**
+
+## How to run
+
+Use Node 22.20 and npm 10. For contract builds and tests, install Rust stable with `rustup target add wasm32v1-none` and Stellar CLI 30.0.1. [Stellar CLI release](https://github.com/stellar/stellar-cli/releases/tag/v30.0.1)
+
+Run the wallet-free local preview in one command.
+
+```sh
+npm ci && npm run web
+```
+
+Open the URL printed by Vite. Choose **Open sample replay** to see the three replay phases using the bundled fixture. The fixture route is `/?replay=demo-fixture.json`. Both replay modes use local assets and have no RPC or wallet dependency.
+
+### Testnet demo
+
+Run `bash scripts/samet-setup.sh` yourself. It creates the local `docket-demo` Stellar CLI identity when needed, requests test XLM, and adds the exact Circle USDC trustline. Use the printed public G-address to request Circle testnet USDC through the faucet. The demo uses 3.50 testnet USDC plus XLM for network fees. [Circle testnet faucet](https://faucet.circle.com/) · [Official testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses#testnet)
+
+```sh
+stellar contract build --locked && DOCKET_NETWORK=testnet DOCKET_SOURCE=docket-demo npm run demo
+```
+
+The demo uploads and deploys Docket on first use, checks the owner and asset on reuse, creates four invoices, and submits five USDC transfers. It demonstrates exact, partial, excess, unknown-ID, and overdue states. It replays the 0.40 USDC event through the same reconciler and then applies a distinct 0.60 USDC transfer to settle the partial invoice. The second read starts from the saved index checkpoint.
+
+The script prints the reconciliation table and Stellar Expert testnet links and writes `demo-session.json`. Open `/?replay=demo-session.json` to examine the captured session. The local journal at `deployments/testnet.json` records confirmed transactions and pending hashes so the same demo can resume. Keep that file and `docket-store.json` together when resuming. If RPC retention has passed a pending transaction, the script stops for explorer verification before it would repeat the payment.
+
+### Operator view
+
+Run `npm run index` to keep `docket-store.json` current, then open **Operator** in the web app. Use CSV or JSON to export the displayed reconciliation. The app flags known history gaps and includes the missing ledger ranges. Index from the deployment ledger or earlier to capture both invoice and payment events.
+
+| Variable | Used by | Value |
+| --- | --- | --- |
+| `DOCKET_NETWORK` | Demo | `testnet` |
+| `DOCKET_SOURCE` | Demo | Local Stellar CLI identity name, such as `docket-demo` |
+| `DOCKET_CONTRACT_ID` | Indexer | Merchant C-address. Defaults to the cached demo deployment. |
+| `DOCKET_START_LEDGER` | Indexer | First ledger to scan. Defaults to the cached deployment start. |
+
+`npm run build` produces the static web app in `apps/web/dist/` and includes a local recorded replay if available at build time. `npm run preview` serves that build.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    O[Merchant] -->|create_invoice| D[Docket Soroban contract]
+    D -->|invoice_created| I[RPC event indexer]
+    S[Compatible USDC sender] -->|transfer to W-address| U[Circle USDC SAC]
+    U -->|credits base C-address| D
+    U -->|transfer event with to_muxed_id| I
+    I --> J[Atomic JSON store]
+    J --> R[Reconciler]
+    F[Recorded replay snapshot] --> R
+    R --> V[Operator view and exports]
+```
+
+- The contract stores invoice amounts and due dates, and restricts invoice creation and sweeping to its owner. The constructor initializes ownership at deployment. The SDK exposes ledger close time in seconds, so creation times are stored in milliseconds at one-second precision. The manual sweep moves funds from the pooled asset balance at the owner's discretion and emits an event.
+- The indexer filters committed `transfer` events by the pinned Circle testnet USDC SAC and base destination address. It reads `to_muxed_id` as a u64 from event data and stores decimal strings end to end. Base C-address deposits enter the missing-ID queue. Issuer `mint` events and zero-net self-transfers are outside transfer reconciliation. [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) · [Stellar RPC getEvents](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents)
+- The indexer writes transfer rows, invoice records, and its cursor in one atomic JSON update. It resumes partial ledger pages and advances empty pages using the RPC scan cursor. The retention boundary comes from RPC health. A history gap persists in the store and requires an archival backfill to recover the missing data.
+- The reconciler counts each event ID once. A distinct transfer adds its amount even when payer and invoice match a previous payment. Excess amounts remain visible in the full matched credit and exception queue. An invoice with an outstanding amount becomes overdue after its due timestamp.
+
+## Verification and provenance
+
+Rust tests use local Soroban testutils and a real SAC implementation in the test host. TypeScript tests cover full-range W-addresses, unsigned XDR, reconciliation, atomic restart behavior, and RPC retention gaps. The event fixtures reproduce the Protocol 30 wire format. The browser's built-in sample uses synthetic addresses and events with no explorer proof. A successful run of the testnet demo records real RPC-derived events with real transaction hashes.
+
+**Tested senders** · JS SDK and Stellar CLI. Both passed a read-only testnet simulation of a USDC SAC transfer to a W-address at the maximum u64 ID. Other senders and wallet interfaces are unverified.
+
+<!-- FILL: Contract ID and Stellar Expert testnet deployment link -->
+<!-- FILL: Stellar Expert testnet transaction hashes for the five demo payments -->
+<!-- FILL: Demo video URL -->
+
+```sh
+cargo test
+stellar contract build --locked
+npm test
+npm run build
+```
+
+The code is MIT licensed. Docket uses the Stellar SDKs and CLI, TypeScript, Vite, Vitest, and fast-check. Dependencies are pinned through the npm and Cargo lockfiles.
