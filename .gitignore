@@ -1,0 +1,16 @@
+node_modules/
+target/
+dist/
+coverage/
+.env
+.env.*
+.stellar/
+**/identity/
+*.pem
+*.key
+*.secret
+deployments/
+demo-session.json
+docket-store.json
+docket-store.json.lock
+*.tmp
