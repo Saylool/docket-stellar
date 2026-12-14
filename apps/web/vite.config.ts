@@ -23,6 +23,7 @@ function docketSnapshots(): Plugin {
         if (!file) return next();
         try {
           const data = await localData(file);
+          if (!data && file === "demo-session.json") return next();
           response.statusCode = data ? 200 : 404;
           response.setHeader("Content-Type", "application/json");
           response.setHeader("Cache-Control", "no-store");

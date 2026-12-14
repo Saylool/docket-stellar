@@ -10,7 +10,7 @@ coverage/
 *.key
 *.secret
 deployments/
-demo-session.json
+/demo-session.json
 docket-store.json
 docket-store.json.lock
 *.tmp

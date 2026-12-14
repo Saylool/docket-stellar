@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "source": "testnet-demo",
+  "contractId": "CDE3MZ54FQ7MZOYEY5KBB3H7U7YZBCOSNVCCG3F3QPPO26XR2M343NI2",
+  "asOfMs": "1797268983000",
+  "gap": false,
+  "invoices": [
+    {
+      "id": "0",
+      "amount": "10000000",
+      "dueMs": "1797873728000",
+      "createdMs": "1797268943000"
+    },
+    {
+      "id": "9007199254740993",
+      "amount": "10000000",
+      "dueMs": "1797873728000",
+      "createdMs": "1797268948000"
+    },
+    {
+      "id": "18446744073709551615",
+      "amount": "10000000",
+      "dueMs": "1797873728000",
+      "createdMs": "1797268953000"
+    },
+    {
+      "id": "4",
+      "amount": "10000000",
+      "dueMs": "1797268868000",
+      "createdMs": "1797268958000"
+    }
+  ],
+  "transfers": [
+    {
+      "eventId": "0026839516920709120-0000000000",
+      "invoiceId": "0",
+      "amount": "10000000",
+      "ledger": 6249062,
+      "closedMs": "1797268963000",
+      "from": "GA4W3VP455BKBPSTXFM4ZQYGGTUOLN6VSXGDWOFHNAHRPD2ZYUCNFXIW",
+      "txHash": "b76a909ccd5d71f903361ed7b0ad3b99d2abcc63223795d05bba502b6d6720db"
+    },
+    {
+      "eventId": "0026839521215655936-0000000000",
+      "invoiceId": "9007199254740993",
+      "amount": "4000000",
+      "ledger": 6249063,
+      "closedMs": "1797268968000",
+      "from": "GA4W3VP455BKBPSTXFM4ZQYGGTUOLN6VSXGDWOFHNAHRPD2ZYUCNFXIW",
+      "txHash": "38a1262b5033d26aa2aae5f8214cdf11155ea6402f99a753e9d98a4523b62c7e"
+    },
+    {
+      "eventId": "0026839525510701056-0000000000",
+      "invoiceId": "18446744073709551615",
+      "amount": "12500000",
+      "ledger": 6249064,
+      "closedMs": "1797268973000",
+      "from": "GA4W3VP455BKBPSTXFM4ZQYGGTUOLN6VSXGDWOFHNAHRPD2ZYUCNFXIW",
+      "txHash": "7b8d79ac54032b1ac588ba33d7841ae83442ecab79b7602284a1ee5c712218f5"
+    },
+    {
+      "eventId": "0026839529805611008-0000000000",
+      "invoiceId": "999",
+      "amount": "2500000",
+      "ledger": 6249065,
+      "closedMs": "1797268978000",
+      "from": "GA4W3VP455BKBPSTXFM4ZQYGGTUOLN6VSXGDWOFHNAHRPD2ZYUCNFXIW",
+      "txHash": "b21a4cd7cf15c4264182430888de424d1c0ac8bc45bc8820c9a0ecb7dfb513bb"
+    },
+    {
+      "eventId": "0026839534100619264-0000000000",
+      "invoiceId": "9007199254740993",
+      "amount": "6000000",
+      "ledger": 6249066,
+      "closedMs": "1797268983000",
+      "from": "GA4W3VP455BKBPSTXFM4ZQYGGTUOLN6VSXGDWOFHNAHRPD2ZYUCNFXIW",
+      "txHash": "957c100ae12807f18778e24770411b5972551388f8a1e3e18ed87e9cd5b8eea1"
+    }
+  ],
+  "proof": {
+    "invoiceId": "9007199254740993",
+    "replayEventId": "0026839521215655936-0000000000",
+    "secondEventId": "0026839534100619264-0000000000"
+  },
+  "transactions": [
+    {
+      "label": "upload",
+      "hash": "3e3648d751b31387db9f5aef6c6aed204ad33714a4efbd85b0e937e0b830c4de"
+    },
+    {
+      "label": "deploy",
+      "hash": "1668af5512c21d5dea5f5872dba4ac2475cd38146ef5925e7150a33f3da95300"
+    },
+    {
+      "label": "invoice-0",
+      "hash": "8d0268bc7a608b9b4f93903d4cfb91debee8f559a01870db4cee84ab9ae98974"
+    },
+    {
+      "label": "invoice-9007199254740993",
+      "hash": "47b18c6480ed6dd71ad6ab49ddb7ae1b1846092a475e69a1a96fa1484006b6f3"
+    },
+    {
+      "label": "invoice-18446744073709551615",
+      "hash": "4f28388c1e2e94119307ab8bb8ec595383e0a8a4abdbfe81a8dd1040e3dc970a"
+    },
+    {
+      "label": "invoice-4",
+      "hash": "4f1312601df992820b51113e0b46d0535d7ff088f971e00fee9bb132bcf4af23"
+    },
+    {
+      "label": "exact",
+      "hash": "b76a909ccd5d71f903361ed7b0ad3b99d2abcc63223795d05bba502b6d6720db"
+    },
+    {
+      "label": "partial",
+      "hash": "38a1262b5033d26aa2aae5f8214cdf11155ea6402f99a753e9d98a4523b62c7e"
+    },
+    {
+      "label": "excess",
+      "hash": "7b8d79ac54032b1ac588ba33d7841ae83442ecab79b7602284a1ee5c712218f5"
+    },
+    {
+      "label": "unknown",
+      "hash": "b21a4cd7cf15c4264182430888de424d1c0ac8bc45bc8820c9a0ecb7dfb513bb"
+    },
+    {
+      "label": "second",
+      "hash": "957c100ae12807f18778e24770411b5972551388f8a1e3e18ed87e9cd5b8eea1"
+    }
+  ]
+}
