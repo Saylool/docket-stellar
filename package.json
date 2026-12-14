@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "test": "cargo test --locked && vitest run",
     "typecheck": "tsc --noEmit",
     "demo": "tsx scripts/demo.ts",
     "index": "tsx scripts/index.ts",

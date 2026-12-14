@@ -1,0 +1,42 @@
+name: Docket CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.1.0
+        with:
+          node-version: 22.20.0
+          cache: npm
+      - name: Install Rust and the WASM target
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --target wasm32v1-none
+          rustup override set stable
+      - name: Install Stellar CLI 30.0.1
+        run: |
+          asset=stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$asset" \
+            "https://github.com/stellar/stellar-cli/releases/download/v30.0.1/$asset"
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f "$asset" | sha256sum --check
+          mkdir -p docket-bin
+          tar --extract --gzip --file "$asset" --directory docket-bin stellar
+          printf '%s\n' "$RUNNER_TEMP/docket-bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: cargo fmt --all -- --check
+      - name: Rust and TypeScript tests
+        run: npm test
+      - name: Soroban WASM
+        run: stellar contract build --locked
+      - name: Type-check and build the web app
+        run: npm run build
