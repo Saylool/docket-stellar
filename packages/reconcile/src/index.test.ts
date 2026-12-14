@@ -26,6 +26,15 @@ describe("reconciliation", () => {
     expect(JSON.parse(exportJson(report))).toEqual(report);
   });
 
+  it.each(["=", "+", "-", "@"])("prefixes formula-like CSV cells starting with %s with an apostrophe", (prefix) => {
+    const matched = { ...transfer(prefix + "1+1", "1", "100"), txHash: prefix + "2+2" };
+    const unmatched = { ...transfer(prefix + "3+3", "99", "10"), txHash: prefix + "4+4" };
+    const rows = exportCsv(reconcile([invoice("1")], [matched, unmatched], 100n)).split("\r\n");
+
+    expect(rows).toContain(`"1","exact","100","100","200","'${prefix}1+1","'${prefix}2+2",""`);
+    expect(rows).toContain(`"99","unknown-ID","","10","","'${prefix}3+3","'${prefix}4+4","unregistered-ID"`);
+  });
+
   it("keeps the due boundary inclusive and omits unpaid current invoices from the queue", () => {
     const current = reconcile([invoice("1")], [], 200n);
     expect(current).toMatchObject({
