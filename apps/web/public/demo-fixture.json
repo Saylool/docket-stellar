@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "source": "fixture",
+  "contractId": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+  "asOfMs": "1797264900000",
+  "gap": false,
+  "invoices": [
+    {
+      "id": "0",
+      "amount": "10000000",
+      "createdMs": "1797264000000",
+      "dueMs": "1797351300000"
+    },
+    {
+      "id": "9007199254740993",
+      "amount": "10000000",
+      "createdMs": "1797264000000",
+      "dueMs": "1797351300000"
+    },
+    {
+      "id": "18446744073709551615",
+      "amount": "10000000",
+      "createdMs": "1797264000000",
+      "dueMs": "1797351300000"
+    },
+    {
+      "id": "4",
+      "amount": "10000000",
+      "createdMs": "1797264000000",
+      "dueMs": "1797264600000"
+    }
+  ],
+  "transfers": [
+    {
+      "eventId": "fixture-1",
+      "invoiceId": "0",
+      "amount": "10000000",
+      "ledger": 100,
+      "closedMs": "1797264900000",
+      "from": "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA",
+      "txHash": ""
+    },
+    {
+      "eventId": "fixture-2",
+      "invoiceId": "9007199254740993",
+      "amount": "4000000",
+      "ledger": 101,
+      "closedMs": "1797264900000",
+      "from": "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA",
+      "txHash": ""
+    },
+    {
+      "eventId": "fixture-3",
+      "invoiceId": "18446744073709551615",
+      "amount": "12500000",
+      "ledger": 102,
+      "closedMs": "1797264900000",
+      "from": "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA",
+      "txHash": ""
+    },
+    {
+      "eventId": "fixture-4",
+      "invoiceId": "999",
+      "amount": "2500000",
+      "ledger": 103,
+      "closedMs": "1797264900000",
+      "from": "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA",
+      "txHash": ""
+    },
+    {
+      "eventId": "fixture-5",
+      "invoiceId": "9007199254740993",
+      "amount": "6000000",
+      "ledger": 104,
+      "closedMs": "1797264900000",
+      "from": "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA",
+      "txHash": ""
+    }
+  ],
+  "proof": {
+    "invoiceId": "9007199254740993",
+    "replayEventId": "fixture-2",
+    "secondEventId": "fixture-5"
+  }
+}

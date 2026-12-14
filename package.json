@@ -14,7 +14,10 @@
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit",
     "demo": "tsx scripts/demo.ts",
-    "index": "tsx scripts/index.ts"
+    "index": "tsx scripts/index.ts",
+    "web": "npm run dev --workspace @docket/web --",
+    "build": "npm run typecheck && npm run build --workspace @docket/web",
+    "preview": "npm run preview --workspace @docket/web --"
   },
   "devDependencies": {
     "@types/node": "22.19.15",
