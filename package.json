@@ -12,12 +12,23 @@
   ],
   "scripts": {
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "tsx scripts/demo.ts",
+    "index": "tsx scripts/index.ts"
   },
   "devDependencies": {
     "@types/node": "22.19.15",
+    "@types/proper-lockfile": "4.1.4",
+    "tsx": "4.21.0",
     "typescript": "5.9.3",
     "vite": "6.4.3",
     "vitest": "3.2.6"
+  },
+  "dependencies": {
+    "@docket/indexer": "0.1.0",
+    "@docket/reconcile": "0.1.0",
+    "@docket/sdk": "0.1.0",
+    "@stellar/stellar-sdk": "17.4.0",
+    "proper-lockfile": "4.1.2"
   }
 }
