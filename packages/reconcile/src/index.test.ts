@@ -1,0 +1,69 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { exportCsv, exportJson, reconcile } from "./index";
+import type { Transfer } from "./index";
+
+const invoice = (id: string, dueMs = "200") => ({ id, amount: "100", dueMs, createdMs: "0" });
+const transfer = (eventId: string, invoiceId: string | null, amount: string): Transfer => ({
+  eventId, invoiceId, amount, ledger: 1, closedMs: "0", from: "payer", txHash: "hash",
+});
+
+describe("reconciliation", () => {
+  it("classifies exact, partial, excess, overdue and both unknown-ID cases", () => {
+    const report = reconcile(
+      [invoice("0"), invoice("1"), invoice("2"), invoice("3", "99")],
+      [transfer("a", "0", "100"), transfer("b", "1", "40"), transfer("c", "2", "123"),
+        transfer("d", "99", "11"), transfer("e", null, "25")],
+      100n,
+    );
+    expect(report.invoices.map(({ state }) => state)).toEqual(["exact", "partial", "excess", "overdue"]);
+    expect(report.exceptions.map(({ kind }) => kind)).toEqual(["unknown-ID", "unknown-ID", "partial", "excess", "overdue"]);
+    expect(report.totals).toEqual({ credited: "263", unknown: "36", transferred: "299" });
+    expect(exportCsv(report)).toContain('"99","unknown-ID","","11","","d","unregistered-ID"');
+    expect(JSON.parse(exportJson(report))).toEqual(report);
+  });
+
+  it("keeps the due boundary inclusive and omits unpaid current invoices from the queue", () => {
+    expect(reconcile([invoice("1")], [], 200n)).toMatchObject({
+      invoices: [{ state: "partial", remaining: "100" }], exceptions: [],
+    });
+    expect(reconcile([invoice("1")], [], 201n).exceptions).toEqual([
+      { kind: "overdue", invoiceId: "1", amount: "100" },
+    ]);
+  });
+
+  it("ignores replay but a second genuine event moves partial to exact", () => {
+    const first = transfer("event-1", "0", "40");
+    const second = transfer("event-2", "0", "60");
+    expect(reconcile([invoice("0")], [first, first], 0n).invoices[0]?.received).toBe("40");
+    expect(reconcile([invoice("0")], [first, first, second], 0n).invoices[0]).toMatchObject({
+      received: "100", state: "exact", transfers: [first, second],
+    });
+  });
+
+  const ledger = fc.array(fc.record({
+    target: fc.constantFrom("0", "1", "18446744073709551615", null),
+    amount: fc.bigInt({ min: 0n, max: (1n << 127n) - 1n }),
+  }), { maxLength: 100 });
+  const invoices = [invoice("0"), invoice("1")];
+
+  it("is invariant under replay of any prefix of distinct events", () => {
+    fc.assert(fc.property(ledger, fc.nat(100), (rows, length) => {
+      const events = rows.map((row, index) => transfer(String(index), row.target, String(row.amount)));
+      expect(reconcile(invoices, [...events, ...events.slice(0, length)], 0n))
+        .toEqual(reconcile(invoices, events, 0n));
+    }), { numRuns: 200 });
+  });
+
+  it("conserves base units across matched and unmatched events", () => {
+    fc.assert(fc.property(ledger, (rows) => {
+      const events = rows.map((row, index) => transfer(String(index), row.target, String(row.amount)));
+      const result = reconcile(invoices, events, 0n);
+      const received = result.invoices.reduce((sum, entry) => sum + BigInt(entry.received), 0n);
+      const unmatched = result.exceptions.reduce((sum, entry) => {
+        return entry.kind === "unknown-ID" ? sum + BigInt(entry.transfer.amount) : sum;
+      }, 0n);
+      expect(received + unmatched).toBe(rows.reduce((sum, row) => sum + row.amount, 0n));
+    }), { numRuns: 200 });
+  });
+});

@@ -2,5 +2,9 @@
   "name": "@docket/reconcile",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": "./src/index.ts",
+  "devDependencies": {
+    "fast-check": "4.6.0"
+  }
 }
