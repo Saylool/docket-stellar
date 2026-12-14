@@ -12,6 +12,9 @@ export { readStore, writeJsonAtomic } from "./store";
 export type { Store } from "./store";
 
 const PAGE_LIMIT = 100;
+const MAX_REPLICA_LAG = 5;
+
+type PollResult = { store: Store; caughtUp: boolean; waitingForLedger?: true };
 
 function cursorPosition(cursor: string): { ledger: number; endOfLedger: boolean } {
   // Stellar RPC uses an event ID (TOID + event index) for a partial page.
@@ -35,7 +38,7 @@ export class Indexer {
     if (!Number.isInteger(startLedger) || startLedger < 1) throw new Error("Expected a positive start ledger.");
   }
 
-  async poll(): Promise<{ store: Store; caughtUp: boolean }> {
+  async poll(): Promise<PollResult> {
     await mkdir(dirname(this.file), { recursive: true });
     const release = await lockfile.lock(this.file, { realpath: false, retries: 0 });
     try {
@@ -45,7 +48,7 @@ export class Indexer {
     }
   }
 
-  private async pollLocked(): Promise<{ store: Store; caughtUp: boolean }> {
+  private async pollLocked(): Promise<PollResult> {
     const store = await readStore(this.file) ?? {
       version: 1, source: "testnet-index", contractId: this.contractId,
       startLedger: this.startLedger, nextLedger: this.startLedger, cursor: null,
@@ -63,6 +66,9 @@ export class Indexer {
       store.cursor = null;
     }
     if (store.nextLedger > health.latestLedger + 1) {
+      if (store.nextLedger <= health.latestLedger + MAX_REPLICA_LAG) {
+        return { store, caughtUp: false, waitingForLedger: true };
+      }
       throw new Error("RPC ledger is behind the index checkpoint. Check for a testnet reset.");
     }
     if (store.nextLedger === health.latestLedger + 1) return { store, caughtUp: true };

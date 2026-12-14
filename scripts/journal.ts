@@ -81,7 +81,10 @@ export class Journal {
     await writeJsonAtomic(deploymentFile, this.deployment);
     const submission = await this.server.sendTransaction(signed);
     if (submission.status === "ERROR" || submission.status === "TRY_AGAIN_LATER") {
-      throw new Error(`RPC returned ${submission.status} for ${step}. Rerun to check ${txLink(pending.hash)} before retrying.`);
+      const detail = submission.errorResult
+        ? ` (${submission.errorResult.result.type}; result XDR ${submission.errorResult.toXDR("base64")})`
+        : "";
+      throw new Error(`RPC returned ${submission.status} for ${step}${detail}. Rerun to check ${txLink(pending.hash)} before retrying.`);
     }
     const receipt = await this.confirm(pending);
     if (!receipt) throw new Error(`Transaction ${step} expired without landing. Rerun to retry.`);
@@ -110,7 +113,7 @@ export class Journal {
       if (response.oldestLedger > pending.earliestLedger) {
         throw new Error(`RPC history cannot establish whether ${pending.step} landed. Inspect ${txLink(pending.hash)} before resetting local state.`);
       }
-      if (response.latestLedgerCloseTime > pending.expiresAt) {
+      if (Number(response.latestLedgerCloseTime) > pending.expiresAt) {
         delete this.deployment.pending;
         await writeJsonAtomic(deploymentFile, this.deployment);
         return undefined;

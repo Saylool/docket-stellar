@@ -21,13 +21,37 @@ const payments = [
   { name: "second", id: invoices[1], amount: 6_000_000n },
 ] as const;
 
+function isTransientRpcError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, message, name, response } = error as {
+    code?: string | number; message?: string; name?: string; response?: { status?: number };
+  };
+  if (response?.status !== undefined) {
+    return response.status === 408 || response.status === 429 || response.status >= 500;
+  }
+  return code === -32603 ||
+    (code === -32600 && /^startLedger must be within the ledger range:/.test(message ?? "")) ||
+    ["ECONNABORTED", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ERR_NETWORK"].includes(String(code)) ||
+    name === "TimeoutError" || /^(fetch failed|terminated|timeout of \d+ms exceeded)$/.test(message ?? "");
+}
+
 async function indexed(indexer: Indexer, hashes: string[]): Promise<Store> {
   const deadline = Date.now() + 90_000;
+  let failures = 0;
   while (Date.now() < deadline) {
-    const { store, caughtUp } = await indexer.poll();
+    const result = await indexer.poll().catch(async (error: unknown) => {
+      if (!isTransientRpcError(error) || failures === 4 || Date.now() >= deadline) throw error;
+      const backoff = 500 * 2 ** failures;
+      failures++;
+      await delay(Math.min(backoff, deadline - Date.now()));
+      return undefined;
+    });
+    if (!result) continue;
+    failures = 0;
+    const { store, caughtUp, waitingForLedger } = result;
     if (store.gap) throw new Error("The demo index has a retention gap. Its totals may be incomplete.");
     if (caughtUp && hashes.every((hash) => store.transfers.some((transfer) => transfer.txHash === hash))) return store;
-    if (caughtUp) await delay(2_000);
+    if (caughtUp || waitingForLedger) await delay(2_000);
   }
   throw new Error("Timed out waiting for the confirmed USDC transfer events. Rerun to resume.");
 }
@@ -38,15 +62,12 @@ export async function runDemo(): Promise<void> {
   const account = () => server.getAccount(publicKey);
   const owner = Address.fromString(publicKey);
   await withDeployment(async () => {
-    const health = await server.getHealth();
     let deployment = await readDeployment();
     if (!deployment) {
-      const tip = await server.getEvents({
-        startLedger: health.latestLedger, filters: [{ contractIds: [USDC_SAC] }], limit: 1,
-      });
-      const ledgerMs = BigInt(tip.latestLedgerCloseTime) * 1_000n;
+      const tip = await server.getLatestLedger();
+      const ledgerMs = BigInt(tip.closeTime) * 1_000n;
       deployment = {
-        version: 1, owner: publicKey, startLedger: health.latestLedger,
+        version: 1, owner: publicKey, startLedger: tip.sequence,
         dueMs: (ledgerMs + 604_800_000n).toString(),
         overdueMs: (ledgerMs - 60_000n).toString(), receipts: {},
       } satisfies Deployment;

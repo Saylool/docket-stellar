@@ -78,15 +78,30 @@ describe("Protocol 30 synthetic XDR fixtures", () => {
 
   it("ignores zero-value deposits with or without a muxed ID", () => {
     const zero = nativeToScVal(0n, { type: "i128" });
-    const fields = events[1]!.value.map!.map(({ key, val }) => new xdr.ScMapEntry({
-      key, val: key.sym.toString() === "amount" ? zero : val,
-    }));
+    const fields = [
+      new xdr.ScMapEntry({ key: nativeToScVal("amount", { type: "symbol" }), val: zero }),
+      new xdr.ScMapEntry({ key: nativeToScVal("to_muxed_id", { type: "symbol" }), val: nativeToScVal(0n, { type: "u64" }) }),
+    ];
     expect(decodeEvent({ ...events[1]!, value: xdr.ScVal.scvMap(fields) }, merchant)).toBeNull();
     expect(decodeEvent({ ...events[3]!, value: zero }, merchant)).toBeNull();
   });
 });
 
 describe("persistent indexer", () => {
+  it("waits for a slightly behind replica without changing the checkpoint", async () => {
+    const storeFile = await file();
+    const server = mockRpc();
+    server.getEvents.mockResolvedValueOnce(server.page([], endCursor(110)));
+    const { store } = await new Indexer(server, storeFile, merchant, 95).poll();
+    const behind = mockRpc(90, 109);
+    expect(await new Indexer(behind, storeFile, merchant, 95).poll()).toEqual({
+      store, caughtUp: false, waitingForLedger: true,
+    });
+    expect(behind.getEvents).not.toHaveBeenCalled();
+    expect(await readStore(storeFile)).toEqual(store);
+    await expect(new Indexer(mockRpc(90, 105), storeFile, merchant, 95).poll()).rejects.toThrow("testnet reset");
+  });
+
   it("restarts mid-ledger, ignores a replay, and counts the second payment once", async () => {
     const storeFile = await file();
     const server = mockRpc();

@@ -17,9 +17,9 @@ export async function runIndexer(): Promise<void> {
   const indexer = new Indexer(new rpc.Server(TESTNET_RPC, { timeout: 15_000 }), storeFile, contractId, startLedger);
   for (;;) {
     try {
-      const { store, caughtUp } = await indexer.poll();
+      const { store, caughtUp, waitingForLedger } = await indexer.poll();
       console.log(`Next ledger ${store.nextLedger}${store.cursor ? " (partial)" : ""} · ${store.transfers.length} transfers${store.gap ? " · HISTORY GAP" : ""}`);
-      if (caughtUp) await delay(5_000);
+      if (caughtUp || waitingForLedger) await delay(5_000);
     } catch (error) {
       console.error("Index poll failed:", error instanceof Error ? error.message : "Unexpected failure.");
       await delay(5_000);
