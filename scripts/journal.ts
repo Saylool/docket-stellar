@@ -6,6 +6,7 @@ import type { Transaction } from "@stellar/stellar-sdk";
 import { writeJsonAtomic } from "@docket/indexer";
 import type { Signer } from "@docket/sdk";
 import lockfile from "proper-lockfile";
+import { retryRpcRead } from "./rpc-retry";
 import { deploymentFile, txLink } from "./stellar";
 
 interface Receipt {
@@ -93,7 +94,7 @@ export class Journal {
 
   private async confirm(pending: Pending): Promise<Receipt | undefined> {
     for (let attempt = 0; attempt < 60; attempt++) {
-      const response = await this.server.getTransaction(pending.hash);
+      const response = await retryRpcRead(() => this.server.getTransaction(pending.hash));
       if (response.status === rpc.Api.GetTransactionStatus.SUCCESS) {
         if (pending.step === "deploy") {
           if (response.returnValue?.type !== "scvAddress") throw new Error("Deployment did not return the Docket address.");

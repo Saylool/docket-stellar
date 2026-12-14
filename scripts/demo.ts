@@ -9,6 +9,7 @@ import { Indexer, writeJsonAtomic } from "@docket/indexer";
 import type { Store } from "@docket/indexer";
 import { Journal, readDeployment, withDeployment } from "./journal";
 import type { Deployment } from "./journal";
+import { isTransientRpcError, retryRpcRead } from "./rpc-retry";
 import { cliSigner, deploymentFile, identity, storeFile, txLink, wasmFile } from "./stellar";
 
 const invoices = ["0", "9007199254740993", "18446744073709551615", "4"] as const;
@@ -20,20 +21,6 @@ const payments = [
   { name: "unknown", id: "999", amount: 2_500_000n },
   { name: "second", id: invoices[1], amount: 6_000_000n },
 ] as const;
-
-function isTransientRpcError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, message, name, response } = error as {
-    code?: string | number; message?: string; name?: string; response?: { status?: number };
-  };
-  if (response?.status !== undefined) {
-    return response.status === 408 || response.status === 429 || response.status >= 500;
-  }
-  return code === -32603 ||
-    (code === -32600 && /^startLedger must be within the ledger range:/.test(message ?? "")) ||
-    ["ECONNABORTED", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ERR_NETWORK"].includes(String(code)) ||
-    name === "TimeoutError" || /^(fetch failed|terminated|timeout of \d+ms exceeded)$/.test(message ?? "");
-}
 
 async function indexed(indexer: Indexer, hashes: string[]): Promise<Store> {
   const deadline = Date.now() + 90_000;
@@ -110,7 +97,8 @@ export async function runDemo(): Promise<void> {
     const contractId = deployment.contractId;
     if (!contractId) throw new Error("Docket deployment did not produce a contract ID.");
     const client = new DocketClient(contractId);
-    if (await client.owner(server, await account()) !== publicKey || await client.asset(server, await account()) !== USDC_SAC) {
+    if (await retryRpcRead(async () => client.owner(server, await account())) !== publicKey ||
+        await retryRpcRead(async () => client.asset(server, await account())) !== USDC_SAC) {
       throw new Error("Cached testnet Docket contract has unexpected configuration.");
     }
     for (const id of invoices) {

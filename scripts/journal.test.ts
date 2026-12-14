@@ -1,11 +1,14 @@
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { Account, Address, BASE_FEE, Contract, Networks, StrKey, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 import { writeJsonAtomic } from "@docket/indexer";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { Journal, readDeployment } from "./journal";
 import type { Deployment } from "./journal";
 import { deploymentFile } from "./stellar";
+
+vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn(async () => {}) }));
 
 vi.mock("./stellar", async (importOriginal) => {
   const { mkdtemp } = await import("node:fs/promises");
@@ -17,7 +20,10 @@ vi.mock("./stellar", async (importOriginal) => {
   };
 });
 
-afterEach(() => rm(deploymentFile, { force: true }));
+afterEach(() => {
+  vi.mocked(delay).mockClear();
+  return rm(deploymentFile, { force: true });
+});
 afterAll(() => rm(dirname(deploymentFile), { recursive: true, force: true }));
 
 const owner = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
@@ -101,6 +107,37 @@ describe("deployment journal", () => {
     server.getTransaction.mockResolvedValueOnce(expired);
     await new Journal(server, await savePending(), vi.fn()).recover();
     expect(await readDeployment()).toEqual(deployment());
+    expect(server.sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it("backs off after transient confirmation failures and recovers the same transaction", async () => {
+    const server = mockServer();
+    server.getTransaction
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 429 } })
+      .mockResolvedValueOnce(success());
+
+    await new Journal(server, await savePending(), vi.fn()).recover();
+    expect(vi.mocked(delay).mock.calls).toEqual([[500], [1_000], [2_000]]);
+    expect(server.getTransaction.mock.calls).toEqual([[hash], [hash], [hash], [hash]]);
+    expect(await readDeployment()).toEqual({ ...deployment(), receipts: { payment: { hash, ledger: 101 } } });
+    expect(server.sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: 503, backoff: [[500], [1_000], [2_000], [4_000]] },
+    { status: 400, backoff: [] },
+  ])("keeps the pending hash when confirmation stops after HTTP $status", async ({ status, backoff }) => {
+    const server = mockServer();
+    const before = await savePending();
+    const error = { response: { status } };
+    server.getTransaction.mockRejectedValue(error);
+
+    await expect(new Journal(server, before, vi.fn()).recover()).rejects.toBe(error);
+    expect(vi.mocked(delay).mock.calls).toEqual(backoff);
+    expect(server.getTransaction).toHaveBeenCalledTimes(backoff.length + 1);
+    expect(await readDeployment()).toEqual(before);
     expect(server.sendTransaction).not.toHaveBeenCalled();
   });
 
