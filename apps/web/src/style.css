@@ -194,6 +194,7 @@ tbody th { text-align: left; white-space: nowrap; font-weight: 630; }
   text-transform: capitalize;
 }
 .state.exact { background: #e4f5ec; color: #215e42; }
+.state.unpaid { background: #eef0f4; color: #4f586d; }
 .state.partial { background: #fff0cf; color: #765009; }
 .state.excess { background: #eee8ff; color: #523183; }
 .state.overdue { background: #fbe8e8; color: #8a2929; }

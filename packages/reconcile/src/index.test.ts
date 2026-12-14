@@ -5,7 +5,7 @@ import type { Transfer } from "./index";
 
 const invoice = (id: string, dueMs = "200") => ({ id, amount: "100", dueMs, createdMs: "0" });
 const transfer = (eventId: string, invoiceId: string | null, amount: string): Transfer => ({
-  eventId, invoiceId, amount, ledger: 1, closedMs: "0", from: "payer", txHash: "hash",
+  eventId, invoiceId, amount, ledger: 1, closedMs: "0", from: "payer", txHash: `hash-${eventId}`,
 });
 
 describe("reconciliation", () => {
@@ -19,17 +19,28 @@ describe("reconciliation", () => {
     expect(report.invoices.map(({ state }) => state)).toEqual(["exact", "partial", "excess", "overdue"]);
     expect(report.exceptions.map(({ kind }) => kind)).toEqual(["unknown-ID", "unknown-ID", "partial", "excess", "overdue"]);
     expect(report.totals).toEqual({ credited: "263", unknown: "36", transferred: "299" });
-    expect(exportCsv(report)).toContain('"99","unknown-ID","","11","","d","unregistered-ID"');
+    const csv = exportCsv(report);
+    expect(csv).toContain('"event_ids","tx_hashes","reason"');
+    expect(csv).toContain('"1","partial","100","40","200","b","hash-b",""');
+    expect(csv).toContain('"99","unknown-ID","","11","","d","hash-d","unregistered-ID"');
     expect(JSON.parse(exportJson(report))).toEqual(report);
   });
 
   it("keeps the due boundary inclusive and omits unpaid current invoices from the queue", () => {
-    expect(reconcile([invoice("1")], [], 200n)).toMatchObject({
-      invoices: [{ state: "partial", remaining: "100" }], exceptions: [],
+    const current = reconcile([invoice("1")], [], 200n);
+    expect(current).toMatchObject({
+      invoices: [{ state: "unpaid", remaining: "100" }], exceptions: [],
     });
+    expect(exportCsv(current)).toContain('"1","unpaid","100","0","200","","",""');
     expect(reconcile([invoice("1")], [], 201n).exceptions).toEqual([
       { kind: "overdue", invoiceId: "1", amount: "100" },
     ]);
+  });
+
+  it("ignores zero-value events from existing snapshots", () => {
+    const invoices = [invoice("1")];
+    expect(reconcile(invoices, [transfer("a", "1", "0"), transfer("b", null, "0")], 0n))
+      .toEqual(reconcile(invoices, [], 0n));
   });
 
   it("ignores replay but a second genuine event moves partial to exact", () => {

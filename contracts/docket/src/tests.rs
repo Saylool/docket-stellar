@@ -1,9 +1,12 @@
 use super::*;
 use soroban_sdk::{
     testutils::storage::{Instance as _, Persistent as _},
-    testutils::{Address as _, EnvTestConfig, Events as _, Ledger as _, MuxedAddress as _},
+    testutils::{
+        Address as _, EnvTestConfig, Events as _, Ledger as _, MockAuth, MockAuthInvoke,
+        MuxedAddress as _,
+    },
     xdr::{ContractEventBody, ScSymbol, ScVal},
-    MuxedAddress, TryFromVal,
+    IntoVal, MuxedAddress, TryFromVal,
 };
 
 #[test]
@@ -76,6 +79,46 @@ fn creating_an_invoice_requires_owner_auth() {
     let client = DocketClient::new(&env, &contract);
     assert!(client.try_create_invoice(&1, &100, &1_000).is_err());
     assert_eq!(client.invoice(&1), None);
+}
+
+#[test]
+fn non_owner_authorization_cannot_create_an_invoice_or_sweep() {
+    let (env, contract, _, asset) = setup();
+    let non_owner = Address::generate(&env);
+    let client = DocketClient::new(&env, &contract);
+    let token = token::StellarAssetClient::new(&env, &asset);
+    env.mock_all_auths();
+    token.mint(&contract, &100);
+
+    let create = MockAuthInvoke {
+        contract: &contract,
+        fn_name: "create_invoice",
+        args: (1_u64, 100_i128, 1_000_u64).into_val(&env),
+        sub_invokes: &[],
+    };
+    let sweep = MockAuthInvoke {
+        contract: &contract,
+        fn_name: "sweep",
+        args: (&non_owner, 25_i128).into_val(&env),
+        sub_invokes: &[],
+    };
+    assert!(client
+        .mock_auths(&[MockAuth {
+            address: &non_owner,
+            invoke: &create
+        }])
+        .try_create_invoice(&1, &100, &1_000)
+        .is_err());
+    assert!(client
+        .mock_auths(&[MockAuth {
+            address: &non_owner,
+            invoke: &sweep
+        }])
+        .try_sweep(&non_owner, &25)
+        .is_err());
+    assert_eq!(client.invoice(&1), None);
+    assert_eq!(token.balance(&contract), 100);
+    assert_eq!(token.balance(&non_owner), 0);
 }
 
 #[test]

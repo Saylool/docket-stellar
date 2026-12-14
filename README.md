@@ -1,6 +1,6 @@
 # Docket
 
-Docket reconciles Stellar testnet USDC payments for merchants and payment-operations teams. A merchant uses one receiving contract and gives each invoice its own W-address. The operator sees which invoices are paid exactly, partially paid, overpaid, or overdue, and which deposits need investigation.
+Docket reconciles Stellar testnet USDC payments for merchants and payment-operations teams. A merchant uses one receiving contract and gives each invoice its own W-address. The operator sees which invoices are unpaid, paid exactly, partially paid, overpaid, or overdue, and which deposits need investigation.
 
 A W-address combines the base C-address with an unsigned 64-bit invoice ID. A compatible sender puts that W-address directly in the Stellar Asset Contract (SAC) transfer destination. The ID appears in the committed SAC event, so reconciliation works without asking payers to copy a transaction memo. A passive transfer credits the base contract balance without invoking Docket. The SAC event is the payment source of truth. [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)
 
@@ -59,7 +59,7 @@ flowchart LR
 ```
 
 - The contract stores invoice amounts and due dates, and restricts invoice creation and sweeping to its owner. The constructor initializes ownership at deployment. The SDK exposes ledger close time in seconds, so creation times are stored in milliseconds at one-second precision. The manual sweep moves funds from the pooled asset balance at the owner's discretion and emits an event.
-- The indexer filters committed `transfer` events by the pinned Circle testnet USDC SAC and base destination address. It reads `to_muxed_id` as a u64 from event data and stores decimal strings end to end. Base C-address deposits enter the missing-ID queue. Issuer `mint` events and zero-net self-transfers are outside transfer reconciliation. [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) · [Stellar RPC getEvents](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents)
+- The indexer filters committed `transfer` events by the pinned Circle testnet USDC SAC and base destination address. It reads u64 `to_muxed_id` values from event data and stores decimal strings end to end. Deposits without a u64 ID enter the missing-ID queue. Issuer `mint` events, zero-value transfers, and self-transfers are outside transfer reconciliation. [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) · [Stellar RPC getEvents](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents)
 - The indexer writes transfer rows, invoice records, and its cursor in one atomic JSON update. It resumes partial ledger pages and advances empty pages using the RPC scan cursor. The retention boundary comes from RPC health. A history gap persists in the store and requires an archival backfill to recover the missing data.
 - The reconciler counts each event ID once. A distinct transfer adds its amount even when payer and invoice match a previous payment. Excess amounts remain visible in the full matched credit and exception queue. An invoice with an outstanding amount becomes overdue after its due timestamp.
 
@@ -76,7 +76,7 @@ Rust tests use local Soroban testutils and a real SAC implementation in the test
 <!-- FILL: Demo video URL -->
 
 ```sh
-cargo test
+cargo test --locked
 stellar contract build --locked
 npm test
 npm run build

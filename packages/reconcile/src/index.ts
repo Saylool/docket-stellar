@@ -15,7 +15,7 @@ export interface Transfer {
   txHash: string;
 }
 
-export type InvoiceState = "exact" | "partial" | "excess" | "overdue";
+export type InvoiceState = "unpaid" | "exact" | "partial" | "excess" | "overdue";
 
 export interface InvoiceResult extends Invoice {
   state: InvoiceState;
@@ -43,7 +43,8 @@ function unsigned(value: string): bigint {
 function stateFor(received: bigint, expected: bigint, dueMs: bigint, nowMs: bigint): InvoiceState {
   if (received === expected) return "exact";
   if (received > expected) return "excess";
-  return nowMs > dueMs ? "overdue" : "partial";
+  if (nowMs > dueMs) return "overdue";
+  return received === 0n ? "unpaid" : "partial";
 }
 
 export function reconcile(
@@ -67,6 +68,7 @@ export function reconcile(
     if (!transfer.eventId) throw new Error("Transfer event ID is required.");
     seen.add(transfer.eventId);
     const amount = unsigned(transfer.amount);
+    if (amount === 0n) continue; // Older snapshots may already contain zero-value transfers.
     const matching = transfer.invoiceId === null ? undefined : byInvoice.get(transfer.invoiceId);
     if (matching) {
       matching.push(transfer);
@@ -89,7 +91,7 @@ export function reconcile(
     const state = stateFor(received, expected, unsigned(invoice.dueMs), nowMs);
     const remaining = received < expected ? expected - received : 0n;
     const excess = received > expected ? received - expected : 0n;
-    if (state !== "exact" && (received > 0n || state === "overdue")) {
+    if (state !== "exact" && state !== "unpaid") {
       exceptions.push({ kind: state, invoiceId: invoice.id, amount: (excess || remaining).toString() });
     }
     return {
@@ -114,17 +116,18 @@ export function exportJson(report: Report): string {
 }
 
 export function exportCsv(report: Report): string {
-  const rows = [["invoice_id", "state", "expected_base_units", "received_base_units", "due_ms", "event_ids", "reason"]];
+  const rows = [["invoice_id", "state", "expected_base_units", "received_base_units", "due_ms", "event_ids", "tx_hashes", "reason"]];
   for (const invoice of report.invoices) {
     rows.push([
       invoice.id, invoice.state, invoice.amount, invoice.received, invoice.dueMs,
-      invoice.transfers.map((transfer) => transfer.eventId).join(" "), "",
+      invoice.transfers.map((transfer) => transfer.eventId).join(" "),
+      invoice.transfers.map((transfer) => transfer.txHash).join(" "), "",
     ]);
   }
   for (const exception of report.exceptions) {
     if (exception.kind === "unknown-ID") {
       const { transfer } = exception;
-      rows.push([transfer.invoiceId ?? "", exception.kind, "", transfer.amount, "", transfer.eventId, exception.reason]);
+      rows.push([transfer.invoiceId ?? "", exception.kind, "", transfer.amount, "", transfer.eventId, transfer.txHash, exception.reason]);
     }
   }
   return rows.map((row) => row.map((value) => {

@@ -55,7 +55,7 @@ export async function withDeployment<T>(action: () => Promise<T>): Promise<T> {
 
 export class Journal {
   constructor(
-    readonly server: rpc.Server,
+    readonly server: Pick<rpc.Server, "getHealth" | "prepareTransaction" | "sendTransaction" | "getTransaction">,
     readonly deployment: Deployment,
     readonly sign: Signer,
   ) {}
