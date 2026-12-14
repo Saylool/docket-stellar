@@ -20,11 +20,17 @@ interface Snapshot {
 }
 
 const app = document.querySelector<HTMLElement>("#app")!;
+const sampleReplay = "demo-fixture.json";
+const recordedReplay = "demo-session.json";
 const replayParam = new URLSearchParams(window.location.search).get("replay");
-const replay = replayParam === "demo-session.json" || replayParam === "demo-fixture.json";
+const replay = replayParam === recordedReplay || replayParam === sampleReplay;
 const dataFile = replay ? replayParam : "docket-store.json";
 const activeLink = document.querySelector(replay ? "#replay-link" : "#operator-link");
 activeLink?.setAttribute("aria-current", "page");
+const replaySwitch = replayParam === sampleReplay
+  ? anchor("Open recorded testnet replay", "?replay=" + recordedReplay)
+  : anchor("Open sample replay", "?replay=" + sampleReplay);
+replaySwitch.hidden = replayParam === sampleReplay;
 let phase = 0;
 let current: Snapshot | undefined;
 let errorMessage = "";
@@ -251,6 +257,7 @@ function render(): void {
     const c = current.contractId;
     contract.append(anchor(c.slice(0, 6) + "…" + c.slice(-6), "https://stellar.expert/explorer/testnet/contract/" + c, "mono", true));
   }
+  if (current && replay) contract.append(replaySwitch);
   title.append(contract);
   header.append(title);
   app.replaceChildren(header);
@@ -261,7 +268,7 @@ function render(): void {
     if (errorMessage) {
       empty.append(
         el("p", "muted", replay ? "A recorded session becomes available after the testnet demo completes." : "Start the indexer or run the testnet demo to load this workspace."),
-        anchor("Open sample replay", "?replay=demo-fixture.json", "action primary"),
+        anchor("Open sample replay", "?replay=" + sampleReplay, "action primary"),
       );
     }
     app.append(empty);
@@ -323,3 +330,14 @@ async function update(): Promise<void> {
 
 render();
 void update();
+if (replayParam === sampleReplay) {
+  void fetch(new URL(recordedReplay, window.location.href), {
+    method: "HEAD", cache: "no-store", headers: { Accept: "application/json" },
+  }).then((response) => {
+    if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
+      replaySwitch.hidden = false;
+    }
+  }).catch(() => {
+    // The sample is usable when the optional recording is unavailable.
+  });
+}
