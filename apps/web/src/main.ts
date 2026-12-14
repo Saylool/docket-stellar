@@ -161,13 +161,24 @@ function invoiceTable(data: Snapshot, report: Report): HTMLElement {
     const id = el("th");
     id.scope = "row";
     id.append(el("span", "mono", "#" + invoice.id));
-    const copy = button("Copy W-address", "link-button", () => {
-      const address = encodeWAddress(data.contractId, invoice.id);
-      void navigator.clipboard.writeText(address).then(() => { copy.textContent = "Copied"; }).catch(() => {
-        copy.replaceWith(el("code", "copy-fallback", address));
-      });
+    const address = encodeWAddress(data.contractId, invoice.id);
+    const preview = el("code", "invoice-address", `${address.slice(0, 10)}…${address.slice(-6)}`);
+    preview.title = address;
+    const copy = button("Copy W-address", "link-button", async () => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(address);
+          copy.textContent = "Copied";
+          return;
+        }
+      } catch {
+        // The browser may deny clipboard access even when it exposes the API.
+      }
+      preview.className = "copy-fallback";
+      preview.textContent = address;
+      copy.remove();
     });
-    id.append(copy);
+    id.append(preview, copy);
     const status = el("td");
     status.append(el("span", "state " + invoice.state, invoice.state));
     const events = el("td", "payment-links");

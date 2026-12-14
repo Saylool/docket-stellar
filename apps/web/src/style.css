@@ -182,6 +182,7 @@ tbody th { text-align: left; white-space: nowrap; font-weight: 630; }
   font-size: .76rem;
   font-weight: 580;
 }
+.invoice-address { display: block; }
 .copy-fallback { display: block; white-space: normal; overflow-wrap: anywhere; max-width: 170px; }
 
 .state {

@@ -35,7 +35,7 @@ function docketSnapshots(): Plugin {
     async closeBundle() {
       for (const file of dataFiles) {
         const data = await localData(file);
-        if (data) await writeFile(new URL("./dist/" + file, import.meta.url), data, { mode: 0o600 });
+        if (data) await writeFile(new URL("./dist/" + file, import.meta.url), data, { mode: 0o644 });
       }
     },
   };
