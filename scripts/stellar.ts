@@ -16,14 +16,14 @@ function stellar(args: string[], input?: string): string {
 export function identity(): { name: string; publicKey: string } {
   const name = process.env.DOCKET_SOURCE;
   if (!name || !/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(name)) {
-    throw new Error("Set DOCKET_SOURCE to a Stellar CLI identity name (for example docket-demo). Run bash scripts/samet-setup.sh to set it up.");
+    throw new Error("Set DOCKET_SOURCE to a Stellar CLI identity name (for example docket-demo). Run bash scripts/setup-testnet.sh to set it up.");
   }
   if (process.env.DOCKET_NETWORK !== "testnet") throw new Error("Set DOCKET_NETWORK=testnet to run the demo.");
   let publicKey: string;
   try {
     publicKey = stellar(["keys", "address", name]);
   } catch {
-    throw new Error("Stellar CLI identity unavailable. Check stellar is on PATH and run bash scripts/samet-setup.sh.");
+    throw new Error("Stellar CLI identity unavailable. Check stellar is on PATH and run bash scripts/setup-testnet.sh.");
   }
   if (!StrKey.isValidEd25519PublicKey(publicKey)) throw new Error("Stellar CLI did not return a public G-address.");
   return { name, publicKey };

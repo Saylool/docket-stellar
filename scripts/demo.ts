@@ -77,13 +77,13 @@ export async function runDemo(): Promise<void> {
     await journal.recover();
 
     const source = await account().catch(() => {
-      throw new Error("Testnet account unavailable. Check the network and fund test XLM with scripts/samet-setup.sh.");
+      throw new Error("Testnet account unavailable. Check the network and fund test XLM with scripts/setup-testnet.sh.");
     });
     const needed = payments.reduce((sum, payment) => deployment.receipts[payment.name] ? sum : sum + payment.amount, 0n);
     if (needed > 0n) {
       const operation = new Contract(USDC_SAC).call("balance", owner.toScVal());
       const balance = await readCall(server, source, operation).catch(() => {
-        throw new Error("Could not read the Circle testnet USDC balance. Check the testnet connection and the USDC trustline from scripts/samet-setup.sh.");
+        throw new Error("Could not read the Circle testnet USDC balance. Check the testnet connection and the USDC trustline from scripts/setup-testnet.sh.");
       });
       if ((scValToNative(balance) as bigint) < needed) {
         throw new Error(`Insufficient Circle testnet USDC. Add USDC at https://faucet.circle.com/ for ${publicKey} and rerun.`);

@@ -20,7 +20,7 @@ Open the URL printed by Vite. Choose **Open sample replay** to see the three rep
 
 ### Testnet demo
 
-Run `bash scripts/samet-setup.sh` yourself. It creates the local `docket-demo` Stellar CLI identity when needed, requests test XLM, and adds the exact Circle USDC trustline. Use the printed public G-address to request Circle testnet USDC through the faucet. The demo uses 3.50 testnet USDC plus XLM for network fees. [Circle testnet faucet](https://faucet.circle.com/) · [Official testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses#testnet)
+Run `bash scripts/setup-testnet.sh` yourself. It creates the local `docket-demo` Stellar CLI identity when needed, requests test XLM, and adds the exact Circle USDC trustline. Use the printed public G-address to request Circle testnet USDC through the faucet. The demo uses 3.50 testnet USDC plus XLM for network fees. [Circle testnet faucet](https://faucet.circle.com/) · [Official testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses#testnet)
 
 ```sh
 stellar contract build --locked && DOCKET_NETWORK=testnet DOCKET_SOURCE=docket-demo npm run demo

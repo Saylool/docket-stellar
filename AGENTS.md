@@ -16,7 +16,7 @@ The local sample is at `/?replay=demo-fixture.json`. The operator app reads `doc
 Run the following only with your own funded testnet CLI identity. The setup script creates and funds the demo identity and submits a testnet trustline transaction. The demo submits testnet contract and payment transactions.
 
 ```sh
-bash scripts/samet-setup.sh
+bash scripts/setup-testnet.sh
 stellar contract build --locked
 DOCKET_NETWORK=testnet DOCKET_SOURCE=docket-demo npm run demo
 ```
