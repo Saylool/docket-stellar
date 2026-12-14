@@ -16,7 +16,7 @@ Run the wallet-free local preview in one command.
 npm ci && npm run web
 ```
 
-Open the URL printed by Vite. Choose **Open sample replay** to see the three replay phases using the bundled fixture. The fixture route is `/?replay=demo-fixture.json`. Both replay modes use local assets and have no RPC or wallet dependency.
+Open the URL printed by Vite. Choose **Replay** to start with the sample fixture, then **Open recorded testnet replay** to switch to the bundled 14 December 2026 recording. The routes are `/?replay=demo-fixture.json` and `/?replay=demo-session.json`. Both use local assets and have no RPC or wallet dependency.
 
 ### Testnet demo
 
@@ -28,7 +28,7 @@ stellar contract build --locked && DOCKET_NETWORK=testnet DOCKET_SOURCE=docket-d
 
 The demo uploads and deploys Docket on first use, checks the owner and asset on reuse, creates four invoices, and submits five USDC transfers. It demonstrates exact, partial, excess, unknown-ID, and overdue states. It replays the 0.40 USDC event through the same reconciler and then applies a distinct 0.60 USDC transfer to settle the partial invoice. The second read starts from the saved index checkpoint.
 
-The script prints the reconciliation table and Stellar Expert testnet links and writes `demo-session.json`. Open `/?replay=demo-session.json` to examine the captured session. The local journal at `deployments/testnet.json` records confirmed transactions and pending hashes so the same demo can resume. Keep that file and `docket-store.json` together when resuming. If RPC retention has passed a pending transaction, the script stops for explorer verification before it would repeat the payment.
+The script prints the reconciliation table and Stellar Expert testnet links and writes a local `demo-session.json`. It takes precedence over the bundled recording when you open `/?replay=demo-session.json`. The local journal at `deployments/testnet.json` records confirmed transactions and pending hashes so the same demo can resume. Keep that file and `docket-store.json` together when resuming. If RPC retention has passed a pending transaction, the script stops for explorer verification before it would repeat the payment.
 
 ### Operator view
 
@@ -41,7 +41,7 @@ Run `npm run index` to keep `docket-store.json` current, then open **Operator** 
 | `DOCKET_CONTRACT_ID` | Indexer | Merchant C-address. Defaults to the cached demo deployment. |
 | `DOCKET_START_LEDGER` | Indexer | First ledger to scan. Defaults to the cached deployment start. |
 
-`npm run build` produces the static web app in `apps/web/dist/` and includes a local recorded replay if available at build time. `npm run preview` serves that build.
+`npm run build` produces the static web app in `apps/web/dist/` with both replays. A local recorded replay, when present at build time, takes precedence over the bundled recording. `npm run preview` serves that build.
 
 ## Architecture
 
@@ -71,8 +71,43 @@ Rust tests use local Soroban testutils and a real SAC implementation in the test
 
 **Tested senders** · JS SDK and Stellar CLI. Both passed a read-only testnet simulation of a USDC SAC transfer to a W-address at the maximum u64 ID. Other senders and wallet interfaces are unverified.
 
-<!-- FILL: Contract ID and Stellar Expert testnet deployment link -->
-<!-- FILL: Stellar Expert testnet transaction hashes for the five demo payments -->
+### Recorded testnet run · 14 December 2026
+
+Stellar testnet RPC reported success for the [Wasm upload](https://stellar.expert/explorer/testnet/tx/3e3648d751b31387db9f5aef6c6aed204ad33714a4efbd85b0e937e0b830c4de), [deployment](https://stellar.expert/explorer/testnet/tx/1668af5512c21d5dea5f5872dba4ac2475cd38146ef5925e7150a33f3da95300), all four invoice creations, and all five payments. The deployment created [`CDE3MZ54FQ7MZOYEY5KBB3H7U7YZBCOSNVCCG3F3QPPO26XR2M343NI2`](https://stellar.expert/explorer/testnet/contract/CDE3MZ54FQ7MZOYEY5KBB3H7U7YZBCOSNVCCG3F3QPPO26XR2M343NI2).
+
+| Invoice created | Expected USDC | Stellar Expert |
+| --- | ---: | --- |
+| `0` | 1.00 | [Create invoice 0](https://stellar.expert/explorer/testnet/tx/8d0268bc7a608b9b4f93903d4cfb91debee8f559a01870db4cee84ab9ae98974) |
+| `9007199254740993` | 1.00 | [Create invoice 9007199254740993](https://stellar.expert/explorer/testnet/tx/47b18c6480ed6dd71ad6ab49ddb7ae1b1846092a475e69a1a96fa1484006b6f3) |
+| `18446744073709551615` | 1.00 | [Create invoice 18446744073709551615](https://stellar.expert/explorer/testnet/tx/4f28388c1e2e94119307ab8bb8ec595383e0a8a4abdbfe81a8dd1040e3dc970a) |
+| `4` | 1.00 | [Create invoice 4](https://stellar.expert/explorer/testnet/tx/4f1312601df992820b51113e0b46d0535d7ff088f971e00fee9bb132bcf4af23) |
+
+Each payment called the Circle testnet USDC SAC’s `transfer` with a W-address of the deployed contract. The committed events contain the amounts and `to_muxed_id` values shown here.
+
+| Reconciliation case | W-address ID | USDC transferred | Stellar Expert |
+| --- | --- | ---: | --- |
+| Exact | `0` | 1.00 | [Exact payment](https://stellar.expert/explorer/testnet/tx/b76a909ccd5d71f903361ed7b0ad3b99d2abcc63223795d05bba502b6d6720db) |
+| Partial | `9007199254740993` | 0.40 | [Partial payment](https://stellar.expert/explorer/testnet/tx/38a1262b5033d26aa2aae5f8214cdf11155ea6402f99a753e9d98a4523b62c7e) |
+| Excess | `18446744073709551615` | 1.25 | [Excess payment](https://stellar.expert/explorer/testnet/tx/7b8d79ac54032b1ac588ba33d7841ae83442ecab79b7602284a1ee5c712218f5) |
+| Unknown ID | `999` | 0.25 | [Unknown-ID payment](https://stellar.expert/explorer/testnet/tx/b21a4cd7cf15c4264182430888de424d1c0ac8bc45bc8820c9a0ecb7dfb513bb) |
+| Second payment settles the partial invoice | `9007199254740993` | 0.60 | [Second payment](https://stellar.expert/explorer/testnet/tx/957c100ae12807f18778e24770411b5972551388f8a1e3e18ed87e9cd5b8eea1) |
+
+The app derives the overdue status of invoice `4` from its due date and the recorded ledger time. It exercises deduplication locally by feeding the first partial payment’s event into reconciliation twice.
+
+### Recorded app views
+
+The dashboard after the second payment settled invoice `9007199254740993`.
+
+![Recorded testnet dashboard showing 3.50 USDC received and four invoices](docs/screenshots/testnet-dashboard.png)
+
+The exception queue before the second payment, with the partial, excess, unknown-ID and overdue cases.
+
+![Exception queue with four reconciliation exceptions](docs/screenshots/testnet-exceptions.png)
+
+The duplicate event replay still shows 0.40 USDC and one unique payment.
+
+![Payment replay with the duplicate phase selected and the total unchanged](docs/screenshots/testnet-replay.png)
+
 <!-- FILL: Demo video URL -->
 
 ```sh
