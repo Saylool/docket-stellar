@@ -69,12 +69,14 @@ export function decodeEvent(event: rpc.Api.EventResponse, merchant: string): Doc
 
   // CAP-84 builds on CAP-67: [transfer, base_from, base_to, asset_name].
   // The deployed SAC appends asset_name, which CAP-84 elides in its example.
-  // A W transfer uses {amount: i128, to_muxed_id: u64}. A base C transfer
-  // uses a bare i128 and belongs in the missing-ID queue. No memo lookup.
+  // Only a u64 to_muxed_id identifies a W deposit. Bare amounts and
+  // CAP-67 map forms without a u64 ID belong in the missing-ID queue.
   // https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md
   const fields = event.value.type === "scvMap" ? symbolMap(event.value) : undefined;
   const amount = amountValue(fields ? fields.get("amount") : event.value);
-  const invoiceId = fields ? u64Value(fields.get("to_muxed_id")) : null;
+  if (amount === 0n) return null;
+  const muxedId = fields?.get("to_muxed_id");
+  const invoiceId = muxedId?.type === "scvU64" ? muxedId.u64.toString() : null;
   const closedMs = Date.parse(event.ledgerClosedAt);
   if (!Number.isSafeInteger(closedMs) || closedMs < 0 || !event.id || !/^[0-9a-f]{64}$/.test(event.txHash)) {
     throw new Error("Malformed transfer event metadata.");

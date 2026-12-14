@@ -60,6 +60,30 @@ describe("Protocol 30 synthetic XDR fixtures", () => {
     expect(decodeEvent({ ...events[1]!, inSuccessfulContractCall: false }, merchant)).toBeNull();
     expect(decodeEvent(events[1]!, events[1]!.contractId!.contractId())).toBeNull();
   });
+
+  it.each([
+    nativeToScVal("memo", { type: "string" }),
+    nativeToScVal(new Uint8Array(32)),
+    undefined,
+  ])("queues a transfer map without a u64 ID (%#)", (muxedId) => {
+    const fields = [new xdr.ScMapEntry({
+      key: nativeToScVal("amount", { type: "symbol" }), val: nativeToScVal(40n, { type: "i128" }),
+    })];
+    if (muxedId) fields.push(new xdr.ScMapEntry({
+      key: nativeToScVal("to_muxed_id", { type: "symbol" }), val: muxedId,
+    }));
+    expect(decodeEvent({ ...events[1]!, value: xdr.ScVal.scvMap(fields) }, merchant))
+      .toMatchObject({ kind: "transfer", data: { invoiceId: null, amount: "40" } });
+  });
+
+  it("ignores zero-value deposits with or without a muxed ID", () => {
+    const zero = nativeToScVal(0n, { type: "i128" });
+    const fields = events[1]!.value.map!.map(({ key, val }) => new xdr.ScMapEntry({
+      key, val: key.sym.toString() === "amount" ? zero : val,
+    }));
+    expect(decodeEvent({ ...events[1]!, value: xdr.ScVal.scvMap(fields) }, merchant)).toBeNull();
+    expect(decodeEvent({ ...events[3]!, value: zero }, merchant)).toBeNull();
+  });
 });
 
 describe("persistent indexer", () => {
