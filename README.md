@@ -18,7 +18,7 @@ npm ci && npm run web
 2. Select **Initial payments**, then **Replay one event**. Invoice `9007199254740993` stays at **0.40 of 1.00 USDC** with **one unique payment**. Select **Second genuine payment** to see it reach **1.00 USDC** with **two unique payments**.
 3. Check the **Exception queue**, open **Demo transactions** for Stellar Expert links, or export the current view with **CSV** or **JSON**.
 
-The [bundled recording](apps/web/public/demo-session.json) uses events from the testnet run below. The browser loads the recording from disk and runs reconciliation locally with no wallet or RPC requests. For a synthetic dataset without explorer proof, choose **Open sample replay** or open `/?replay=demo-fixture.json`. [Replay and export implementation](apps/web/src/main.ts) · [Synthetic fixture](apps/web/public/demo-fixture.json)
+The [bundled recording](apps/web/public/demo-session.json) uses events from the testnet run below. The browser fetches the recording from the local web server and runs reconciliation with no wallet or RPC requests. For a synthetic dataset without explorer proof, choose **Open sample replay** or open `/?replay=demo-fixture.json`. [Replay and export implementation](apps/web/src/main.ts) · [Synthetic fixture](apps/web/public/demo-fixture.json)
 
 ### Operator view
 
