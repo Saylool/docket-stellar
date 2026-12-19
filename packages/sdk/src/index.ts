@@ -17,6 +17,7 @@ export const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 export const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 export const USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const U64_MAX = (1n << 64n) - 1n;
+const U64_DECIMAL_DIGITS = U64_MAX.toString().length;
 const I128_MAX = (1n << 127n) - 1n;
 
 export type Decimal = string | bigint;
@@ -24,10 +25,17 @@ export type Invoice = { id: string; amount: string; dueMs: string; createdMs: st
 export type Signer = (transaction: Transaction) => Promise<Transaction>;
 
 export function asU64(value: Decimal): bigint {
-  if (typeof value !== "bigint" && (typeof value !== "string" || !/^\d+$/.test(value))) {
-    throw new RangeError("Expected a decimal u64 string or bigint.");
+  let id: bigint;
+  if (typeof value === "bigint") {
+    id = value;
+  } else {
+    if (typeof value !== "string" || !/^\d+$/.test(value)) {
+      throw new RangeError("Expected a decimal u64 string or bigint.");
+    }
+    const digits = value.replace(/^0+/, "");
+    if (digits.length > U64_DECIMAL_DIGITS) throw new RangeError("Value is outside u64.");
+    id = BigInt(digits || "0");
   }
-  const id = BigInt(value);
   if (id < 0n || id > U64_MAX) throw new RangeError("Value is outside u64.");
   return id;
 }

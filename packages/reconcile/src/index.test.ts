@@ -46,6 +46,42 @@ describe("reconciliation", () => {
     ]);
   });
 
+  it("keeps a partially paid invoice current through the exact due time", () => {
+    const invoices = [invoice("1")];
+    const payments = [transfer("first", "1", "40")];
+    expect(reconcile(invoices, payments, 200n).exceptions).toEqual([
+      { kind: "partial", invoiceId: "1", amount: "60" },
+    ]);
+    expect(reconcile(invoices, payments, 201n).exceptions).toEqual([
+      { kind: "overdue", invoiceId: "1", amount: "60" },
+    ]);
+  });
+
+  it("replaces the partial exception with excess when another payment overfills the same invoice", () => {
+    const id = "18446744073709551615";
+    const first = transfer("first", id, "40");
+    const second = transfer("second", id, "80");
+    expect(reconcile([invoice(id)], [first], 0n).exceptions).toEqual([
+      { kind: "partial", invoiceId: id, amount: "60" },
+    ]);
+    const report = reconcile([invoice(id)], [first, second, first], 0n);
+    expect(report.invoices).toMatchObject([
+      { id, state: "excess", received: "120", remaining: "0", excess: "20", transfers: [first, second] },
+    ]);
+    expect(report.exceptions).toEqual([{ kind: "excess", invoiceId: id, amount: "20" }]);
+    expect(report.totals).toEqual({ credited: "120", unknown: "0", transferred: "120" });
+  });
+
+  it("exports an empty reconciliation as CSV headers and a JSON report with zero totals", () => {
+    const report = reconcile([], [], 200n);
+    expect(exportCsv(report)).toBe(
+      '"invoice_id","state","expected_base_units","received_base_units","due_ms","event_ids","tx_hashes","reason"\r\n',
+    );
+    expect(JSON.parse(exportJson(report))).toEqual({
+      invoices: [], exceptions: [], totals: { credited: "0", unknown: "0", transferred: "0" },
+    });
+  });
+
   it("ignores zero-value events from existing snapshots", () => {
     const invoices = [invoice("1")];
     expect(reconcile(invoices, [transfer("a", "1", "0"), transfer("b", null, "0")], 0n))

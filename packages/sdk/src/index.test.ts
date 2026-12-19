@@ -30,6 +30,15 @@ describe("W-addresses", () => {
     expect(() => decodeWAddress(valid.slice(0, -1) + (valid.endsWith("A") ? "B" : "A"))).toThrow();
   });
 
+  it("checks decimal IDs before encoding and preserves padded u64 values", () => {
+    const maximum = "18446744073709551615";
+    expect(encodeWAddress(merchant, "0".repeat(100) + maximum)).toBe(encodeWAddress(merchant, maximum));
+    expect(encodeWAddress(merchant, "0".repeat(100))).toBe(encodeWAddress(merchant, 0n));
+    expect(() => encodeWAddress(merchant, "18446744073709551616")).toThrow("outside u64");
+    expect(() => encodeWAddress(merchant, "9".repeat(10_000))).toThrow("outside u64");
+    expect(() => decodeWAddress(encodeWAddress(merchant, maximum) + "A".repeat(100))).toThrow("valid W-address");
+  });
+
   it("builds an unsigned pinned-SAC transfer with a muxed ScAddress", () => {
     const from = account();
     const transaction = pay({ from, contractId: merchant, invoiceId: 2n ** 64n - 1n, amount: "123" });
