@@ -87,7 +87,7 @@ The duplicate event replay still shows 0.40 USDC and one unique payment.
 
 ![Payment replay with the duplicate phase selected and the total unchanged](docs/screenshots/testnet-replay.png)
 
-<!-- FILL: Demo video URL -->
+Demo video (84 s): [youtu.be/nKIWfYALkVY](https://youtu.be/nKIWfYALkVY)
 
 ### Tests and build
 
