@@ -97,6 +97,7 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.65rem); line-height: 1.15; letter-spacing: 
 h2 { font-size: 1rem; letter-spacing: -.02em; }
 .context, .actions, .steps { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .context { margin-top: 12px; font-size: .8rem; }
+.disclosure { margin-top: 8px; font-size: .8rem; }
 .mode { padding: 4px 9px; background: #eae7ff; color: #41308f; font-weight: 680; border-radius: 6px; }
 
 .action, .step {

@@ -129,7 +129,7 @@ function replayControls(data: Snapshot, report: Report): HTMLElement {
   const invoice = report.invoices.find(({ id }) => id === proof.invoiceId);
   const explanation = [
     "The first transfer leaves this invoice partially paid.",
-    "The same event ID is submitted again. The amount and transfer count stay the same.",
+    "The replay feeds the same event ID to reconciliation again. The amount and transfer count stay the same.",
     "A distinct event ID brings the same invoice to the expected amount.",
   ][phase]!;
   section.append(el("h2", "", "Payment replay"), tabs, el("p", "", explanation));
@@ -212,7 +212,7 @@ function exceptionItem(exception: Exception, data: Snapshot): HTMLElement {
   if (exception.kind === "unknown-ID") {
     const { transfer } = exception;
     const label = exception.reason === "missing-ID" ? "Missing invoice ID" : "Unknown invoice ID";
-    item.append(el("strong", "", label), el("p", "muted", `${usdc(transfer.amount)} USDC · ${transfer.invoiceId === null ? "Base C-address deposit" : "#" + transfer.invoiceId}`));
+    item.append(el("strong", "", label), el("p", "muted", `${usdc(transfer.amount)} USDC · ${transfer.invoiceId === null ? "No W-address invoice ID" : "#" + transfer.invoiceId}`));
     if (data.source !== "fixture") item.append(anchor("View transfer ↗", txLink(transfer.txHash), "", true));
   } else {
     const title = { overdue: "Overdue", partial: "Partial payment", excess: "Excess payment" }[exception.kind];
@@ -259,6 +259,7 @@ function render(): void {
   }
   if (current && replay) contract.append(replaySwitch);
   title.append(contract);
+  title.append(el("p", "disclosure muted", "Testnet only · Unaudited · Independent project, not affiliated with or endorsed by the Stellar Development Foundation."));
   header.append(title);
   app.replaceChildren(header);
 
