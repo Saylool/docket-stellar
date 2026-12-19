@@ -8,6 +8,8 @@ Docket reconciles Stellar testnet USDC payments for merchants and payment-operat
 
 ### Wallet-free judge quick-start
 
+[Watch the 84-second demo video](https://youtu.be/nKIWfYALkVY)
+
 From the repository root, use Node 22.20.0 and npm 10. Run:
 
 ```sh
@@ -18,16 +20,23 @@ npm ci && npm run web
 2. Select **Initial payments**, then **Replay one event**. Invoice `9007199254740993` stays at **0.40 of 1.00 USDC** with **one unique payment**. Select **Second genuine payment** to see it reach **1.00 USDC** with **two unique payments**.
 3. Check the **Exception queue**, open **Demo transactions** for Stellar Expert links, or export the current view with **CSV** or **JSON**.
 
-The [bundled recording](apps/web/public/demo-session.json) uses events from the testnet run below. The browser fetches the recording from the local web server and runs reconciliation with no wallet or RPC requests. For a synthetic dataset without explorer proof, choose **Open sample replay** or open `/?replay=demo-fixture.json`. [Replay and export implementation](apps/web/src/main.ts) · [Synthetic fixture](apps/web/public/demo-fixture.json)
+The [bundled recording](apps/web/public/demo-session.json) uses events from the testnet run below. The browser fetches the recording from the local web server and runs reconciliation with no wallet or RPC requests. The development [synthetic fixture](apps/web/public/demo-fixture.json) is available at `/?replay=demo-fixture.json`. [Replay and export implementation](apps/web/src/main.ts)
 
 ### Operator view
 
-Run `npm run index`, then open **Operator** in the development web app. The [indexer](scripts/index.ts) reads RPC events and writes `docket-store.json`. Start at the deployment ledger or earlier to capture both invoice and payment events. The view shows the missing ledger ranges if RPC retention has already dropped part of the requested history.
+A fresh clone has no `deployments/testnet.json`. Running `npm run demo` creates that file locally, and the [indexer](scripts/index.ts) can reuse the contract ID and start ledger saved there. To index the recorded deployment from a fresh clone, run:
+
+```sh
+DOCKET_CONTRACT_ID=CDE3MZ54FQ7MZOYEY5KBB3H7U7YZBCOSNVCCG3F3QPPO26XR2M343NI2 \
+DOCKET_START_LEDGER=6249000 npm run index
+```
+
+The indexer writes `docket-store.json`, which the development web app shows under **Operator**. Start at the deployment ledger or earlier to capture both invoice and payment events. Stellar testnet RPC keeps 120,960 ledgers of event history (about seven days at typical ledger cadence). If the scan starts before the oldest available ledger, **Operator** shows an **RPC history gap** banner with the missing ranges. Use **Demo transactions** in the recorded replay or the [verification links below](#recorded-testnet-run--14-december-2026) to check older transactions on Stellar Expert. [Stellar RPC getEvents](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents)
 
 | Variable | Used by | Value |
 | --- | --- | --- |
-| `DOCKET_CONTRACT_ID` | Indexer | Merchant C-address. Defaults to the cached demo deployment. |
-| `DOCKET_START_LEDGER` | Indexer | First ledger to scan. Defaults to the cached deployment start. |
+| `DOCKET_CONTRACT_ID` | Indexer | Merchant C-address. Required unless the local demo journal provides it. |
+| `DOCKET_START_LEDGER` | Indexer | First ledger to scan. Required unless the local demo journal provides it. |
 | `DOCKET_NETWORK` | Demo | `testnet` |
 | `DOCKET_SOURCE` | Demo | Local Stellar CLI identity name, such as `docket-demo`. |
 
@@ -86,8 +95,6 @@ The exception queue before the second payment, with the partial, excess, unknown
 The duplicate event replay still shows 0.40 USDC and one unique payment.
 
 ![Payment replay with the duplicate phase selected and the total unchanged](docs/screenshots/testnet-replay.png)
-
-Demo video (84 s): [youtu.be/nKIWfYALkVY](https://youtu.be/nKIWfYALkVY)
 
 ### Tests and build
 

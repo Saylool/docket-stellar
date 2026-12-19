@@ -11,7 +11,7 @@ npm run build
 npm run web
 ```
 
-The local sample is at `/?replay=demo-fixture.json`. The operator app reads `docket-store.json` written by `npm run index` or `npm run demo`.
+The bundled testnet recording is at `/?replay=demo-session.json`. The synthetic fixture is available directly at `/?replay=demo-fixture.json`. The operator app reads `docket-store.json` written by `npm run index` or `npm run demo`.
 
 Run the following only with your own funded testnet CLI identity. The setup script creates and funds the demo identity and submits a testnet trustline transaction. The demo submits testnet contract and payment transactions.
 
